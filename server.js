@@ -1,0 +1,34 @@
+import express from "express";
+import dotenv from "dotenv";
+import connectDB from "./src/config/db.js";
+import productRoutes from "./routes/product.routes.js";
+import lotRoutes from "./routes/lot.routes.js";
+import sensorsRoutes from "./routes/sensor.routes.js";
+import alertRoutes from "./routes/alert.routes.js";
+import sensorDataRoutes from "./routes/sensordata.routes.js";
+
+dotenv.config();
+
+const app = express();
+
+// ✅ Middleware AVANT routes
+app.use(express.json());
+
+// ✅ Routes
+app.use("/api/products", productRoutes);
+app.use("/api/lots", lotRoutes);
+app.use("/api/sensors", sensorsRoutes);
+app.use("/api/alerts", alertRoutes);
+app.use("/api/sensorDatas", sensorDataRoutes);
+app.get("/", (req, res) => {
+  res.send("Backend is Running");
+});
+
+const PORT = process.env.PORT || 5000;
+
+// ✅ Démarrer le serveur APRÈS MongoDB
+connectDB().then(() => {
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT} 🚀`);
+  });
+});
