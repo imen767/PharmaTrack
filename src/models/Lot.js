@@ -5,14 +5,13 @@ const LotSchema=new mongoose.Schema({
         ref:"Product",
         required:true
     },
-    batchNumber:{
-        type:String,
-        required:true
+    productionDate: {
+        type: Date,
+        required: true
     },
-    status:{
-        type:String,
-        enum:["EN_TRANSPORT","LIVRE"],
-        default:"EN_TRANSPORT"
+
+    blockchainHash: {
+        type: String
     },
     createdAt:{
         type:Date,

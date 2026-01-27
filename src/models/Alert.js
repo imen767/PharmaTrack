@@ -1,22 +1,32 @@
 import  mongoose from"mongoose";
 const AlertSchema=new mongoose.Schema({
-    lotId:{
-        type:mongoose.Schema.Types.ObjectId,
-        ref:"Lot",
-        required:true
+    lot: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Lot",
+        required: true
     },
-    type:{
-        type:String,
-        enum:["TEMPERATURE","HUMIDITY","LIGHT"],
-        required:true
+    type: {
+        type: String,
+        enum: [
+        "TEMP_HIGH",
+        "TEMP_LOW",
+        "HUM_HIGH",
+        "HUM_LOW",
+        "LIGHT_HIGH",
+        "LIGHT_LOW",
+        "GPS_ANOMALY"
+        ],
+        required: true
     },
-    value:{
-        type:Number,
-        required:true
+
+    status: {
+            type: String,
+            enum: ["OPEN", "ACKNOWLEDGED", "RESOLVED"],
+            default: "OPEN"
     },
-    threshold:{
-        type:Number,
-        required:true
+
+    blockchainHash: {
+        type: String
     },
     createdAt:{
         type:Date,

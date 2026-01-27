@@ -1,14 +1,14 @@
 import mongoose from "mongoose";
 const SensorDataSchema=new mongoose.Schema({
-    SensorId:{
-        type:String,
-        required:true
+    sensor: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Sensor",
+        required: true
     },
-    temperature:Number,
-    humidity:Number,
-    light:Number,
-    latitude:Number,
-    longitude:Number,
+    value: {
+        type: mongoose.Schema.Types.Mixed,
+        required: true
+    },
     timestamp:{
         type:Date,
         default:Date.now

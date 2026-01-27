@@ -11,10 +11,10 @@ const SensorSchema=new mongoose.Schema({
         ref:"Lot",
         required:true
     },
-    isActive:{
-        type:Boolean,
-        default:true
-    }
+    esp32Id: {
+        type: String,
+        required: true
+    },
 });
 const Sensor=mongoose.model("Sensor",SensorSchema);
 export default Sensor;

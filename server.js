@@ -6,6 +6,7 @@ import lotRoutes from "./routes/lot.routes.js";
 import sensorsRoutes from "./routes/sensor.routes.js";
 import alertRoutes from "./routes/alert.routes.js";
 import sensorDataRoutes from "./routes/sensordata.routes.js";
+import seuilRoutes from "./routes/seuil.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 
 dotenv.config();
@@ -21,6 +22,7 @@ app.use("/api/lots", lotRoutes);
 app.use("/api/sensors", sensorsRoutes);
 app.use("/api/alerts", alertRoutes);
 app.use("/api/sensorDatas", sensorDataRoutes);
+app.use("/api/seuils", seuilRoutes);
 app.use("/api/auth",authRoutes);
 app.get("/", (req, res) => {
   res.send("Backend is Running");

@@ -4,23 +4,12 @@ const ProductSchema=new mongoose.Schema({
         type:String,
         required:true
     },
-    description:{
-        type:String
-    },
-    minTemp:{
-        type:Number,
+    manufacturer:{
+        type:String,
         required:true
     },
-    maxTemp:{
-        type:Number,
-        required:true
-    },
-    minHumidity:{
-        type:Number,
-        required:true
-    },
-    maxHumidity:{
-        type:Number,
+    expiryDate:{
+        type:Date,
         required:true
     },
     createdAt:{
