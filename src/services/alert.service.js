@@ -8,3 +8,12 @@ export const createAlert=(data)=>{
 export const getAllAlerts=()=>{
     return  Alert.find();
 };
+export const getAlertById=(id)=>{
+    return Alert.findById(id);
+};
+export const updateAlert=(id,data)=>{
+    return Alert.findByIdAndUpdate(id,data,{new:true});
+};
+export const deleteAlert=(id)=>{
+    return Alert.findByIdAndDelete(id);
+};

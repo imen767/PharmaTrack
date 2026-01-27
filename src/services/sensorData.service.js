@@ -8,3 +8,12 @@ export const createSensorData=(data)=>{
 export const getAllSensorDatas=()=>{
     return  SensorData.find();
 };
+export const getSensorDataById=(id)=>{
+    return SensorData.findById(id);
+};
+export const updateSensorData=(id,data)=>{
+    return SensorData.findByIdAndUpdate(id,data,{new:true});
+};
+export const deleteSensorData=(id)=>{
+    return SensorData.findByIdAndDelete(id);
+};
