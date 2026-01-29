@@ -8,6 +8,7 @@ import alertRoutes from "./routes/alert.routes.js";
 import sensorDataRoutes from "./routes/sensordata.routes.js";
 import seuilRoutes from "./routes/seuil.routes.js";
 import authRoutes from "./routes/auth.routes.js";
+import "./src/services/client.service.js";
 
 dotenv.config();
 
