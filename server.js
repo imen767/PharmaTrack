@@ -8,7 +8,6 @@ import alertRoutes from "./routes/alert.routes.js";
 import sensorDataRoutes from "./routes/sensordata.routes.js";
 import seuilRoutes from "./routes/seuil.routes.js";
 import authRoutes from "./routes/auth.routes.js";
-import "./src/services/client.service.js";
 
 dotenv.config();
 
@@ -31,9 +30,15 @@ app.get("/", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
-// ✅ Démarrer le serveur APRÈS MongoDB
 connectDB().then(() => {
+  console.log("✅ MongoDB Atlas connected successfully");
+
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT} 🚀`);
+
+    // ✅ Start MQTT service AFTER DB connection
+    import("./src/services/client.service.js")
+      .then(() => console.log("✅ MQTT service started"))
+      .catch(err => console.error(err));
   });
 });

@@ -1,18 +1,21 @@
 import mongoose from "mongoose";
-const SensorDataSchema=new mongoose.Schema({
-    sensor: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "Sensor",
-        required: true
-    },
-    value: {
-        type: mongoose.Schema.Types.Mixed,
-        required: true
-    },
-    timestamp:{
-        type:Date,
-        default:Date.now
-    }
+
+const SensorDataSchema = new mongoose.Schema({
+  sensor: {
+    type: String,
+    required: true,
+    index: true,
+  },
+  value: {
+    type: mongoose.Schema.Types.Mixed, // <-- accept any structure
+    required: true,
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
 });
-const SensorData=mongoose.model("SensorData",SensorDataSchema)
+
+const SensorData = mongoose.model("SensorData", SensorDataSchema, "sensor_data");
+
 export default SensorData;
