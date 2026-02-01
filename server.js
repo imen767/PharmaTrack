@@ -1,5 +1,8 @@
 import express from "express";
+import http from "http";
+import { Server } from "socket.io";
 import dotenv from "dotenv";
+import cors from "cors";
 import connectDB from "./src/config/db.js";
 import productRoutes from "./routes/product.routes.js";
 import lotRoutes from "./routes/lot.routes.js";
@@ -12,7 +15,23 @@ import authRoutes from "./routes/auth.routes.js";
 dotenv.config();
 
 const app = express();
-
+const server=http.createServer(app);
+const io=new Server(server,{
+  cors:{
+    origin: "http://localhost:3000",
+    methods:["GET","POST"]
+  }
+});
+io.on("connection",(socket)=>{
+  console.log("🟢 Frontend connected:", socket.id);
+  socket.on("disconnect", () => {
+    console.log("🔴 Frontend disconnected:", socket.id);
+  });
+});
+app.use(cors({
+  origin: "http://localhost:3000", // React frontend
+  credentials: true
+}));
 // ✅ Middleware AVANT routes
 app.use(express.json());
 
@@ -33,7 +52,7 @@ const PORT = process.env.PORT || 5000;
 connectDB().then(() => {
   console.log("✅ MongoDB Atlas connected successfully");
 
-  app.listen(PORT, () => {
+  server.listen(PORT, () => {
     console.log(`Server running on port ${PORT} 🚀`);
 
     // ✅ Start MQTT service AFTER DB connection
@@ -42,3 +61,4 @@ connectDB().then(() => {
       .catch(err => console.error(err));
   });
 });
+export { io };

@@ -1,5 +1,6 @@
 import mqtt from "mqtt";
 import SensorData from "../models/SensorData.js";
+import {io} from "../../server.js";
 
 const client = mqtt.connect("mqtt://192.168.1.182:1883");
 
@@ -19,9 +20,9 @@ client.on("message", async (topic, message) => {
       sensor: data.sensor,
       value: data.value,
     });
-
+    
     console.log("💾 SensorData saved to Atlas:", saved);
-
+    io.emit("sensorData",saved);
     
 
   } catch (err) {
