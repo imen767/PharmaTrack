@@ -15,6 +15,8 @@ router.post("/", async (req, res) => {
     });
 
     const savedProduct = await product.save();
+    const io = req.app.get("io");
+    io.emit("productAdded", product);
     res.status(201).json(savedProduct);
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -6,7 +6,7 @@ const SensorData = require("../models/SensorData");
 // ✅ 1️⃣ Ajouter une donnée de capteur
 router.post("/", async (req, res) => {
   try {
-    const { lotId, sensorType, value } = req.body;
+    const { lotId, value } = req.body;
 
     if (!lotId || !sensorType || value === undefined) {
       return res.status(400).json({ message: "Champs manquants" });
@@ -14,7 +14,6 @@ router.post("/", async (req, res) => {
 
     const sensorData = new SensorData({
       lotId,
-      sensorType,
       value
     });
 

@@ -1,0 +1,73 @@
+/* CONTAINER */
+.products-page {
+  background: #ffffff;
+  padding: 25px;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+}
+
+/* TITLE */
+.products-page h1 {
+  font-size: 26px;
+  color: #2e7d32;
+  margin-bottom: 20px;
+  font-weight: 600;
+}
+
+/* TABLE WRAPPER */
+.products-table {
+  width: 100%;
+  overflow-x: auto;
+}
+
+/* TABLE */
+.products-table table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fafafa;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* HEADER */
+.products-table thead {
+  background: #e8f5e9;
+}
+
+.products-table th {
+  padding: 14px 16px;
+  text-align: left;
+  font-size: 14px;
+  color: #2e7d32;
+  font-weight: 600;
+}
+
+/* ROWS */
+.products-table tbody tr {
+  border-bottom: 1px solid #e0e0e0;
+  transition: background 0.2s ease;
+}
+
+.products-table tbody tr:hover {
+  background: #f1f8f4;
+}
+
+/* CELLS */
+.products-table td {
+  padding: 13px 16px;
+  font-size: 14px;
+  color: #333;
+}
+
+/* DATE STYLE */
+.products-table td:last-child {
+  color: #555;
+  font-weight: 500;
+}
+
+/* EMPTY STATE (optional later) */
+.empty {
+  text-align: center;
+  color: #777;
+  padding: 20px;
+}

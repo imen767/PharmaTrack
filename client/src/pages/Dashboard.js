@@ -1,0 +1,8 @@
+export default function Dashboard() {
+  return (
+    <>
+      <h1>Dashboard</h1>
+      <p>Welcome to My Pharma Dashboard</p>
+    </>
+  );
+}

@@ -4,22 +4,18 @@ const SensorDataSchema = new mongoose.Schema(
   {
     // 🔗 Lot concerné
     lotId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Lot",
+      type: String, // Si tu veux stocker "ESP32_001" comme identifiant
       required: true
     },
 
-    // 🧪 Type de capteur
-    sensorType: {
-      type: String,
-      enum: ["TEMPERATURE", "HUMIDITY", "LIGHT"],
-      required: true
-    },
-
-    // 📊 Valeur mesurée
+    // 🧪 Valeurs mesurées
     value: {
-      type: Number,
-      required: true
+      temperature: { type: Number },
+      humidity: { type: Number },
+      gps: {
+        lat: { type: Number },
+        lng: { type: Number }
+      }
     },
 
     // ⏱️ Moment de la mesure
