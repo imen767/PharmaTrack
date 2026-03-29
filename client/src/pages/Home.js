@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import "./Home.css";
+import "..css/Home.css";
 
 function Home() {
   return (

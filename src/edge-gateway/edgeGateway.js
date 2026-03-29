@@ -1,4 +1,5 @@
 const mqtt = require("mqtt");
+const { saveToBlockchain } = require("../blockchainService");
 
 // ✅ Connexion MongoDB (déjà définie chez toi)
 require("../config/db");
@@ -15,8 +16,10 @@ const lastValues = {}; // { lotId: value }
 
 // ---------- SEUILS MINIMAUX ----------
 const THRESHOLD_TEMP = 0.1;      // °C
-const THRESHOLD_HUM = 0.1;       // %
-const THRESHOLD_GPS = 0.00001;   // latitude / longitude
+const THRESHOLD_HUM = 0.1;       // %   
+// ---------- SEUILS CRITIQUES ----------
+const CRITICAL_TEMP = 30;      // °C
+const CRITICAL_HUM = 80;       // %
 
 // ---------- FONCTION : DÉTECTION DE CHANGEMENT ----------
 function hasChanged(oldVal, newVal) {
@@ -28,11 +31,15 @@ function hasChanged(oldVal, newVal) {
   const humChanged =
     Math.abs(oldVal.humidity - newVal.humidity) > THRESHOLD_HUM;
 
-  const gpsChanged =
-    Math.abs(oldVal.gps.lat - newVal.gps.lat) > THRESHOLD_GPS ||
-    Math.abs(oldVal.gps.lng - newVal.gps.lng) > THRESHOLD_GPS;
 
-  return tempChanged || humChanged || gpsChanged;
+  return tempChanged || humChanged ;
+}
+// ---------- FONCTION : DÉTECTION DE VALEURS CRITIQUES ----------
+function isCritical(value) {
+  const tempCritical = value.temperature >= CRITICAL_TEMP;
+  const humCritical = value.humidity >= CRITICAL_HUM;
+
+  return tempCritical || humCritical ;
 }
 
 // ---------- CONNEXION MQTT ----------
@@ -66,6 +73,11 @@ client.on("message", async (topic, message) => {
 
     // 🔁 Mise à jour de la dernière valeur
     lastValues[lotId] = value;
+
+    //blockchain is critical
+    if (isCritical(value)) {
+      await saveToBlockchain(lotId, value);
+    }
 
   } catch (err) {
     console.error("❌ Erreur Edge Gateway :", err.message);

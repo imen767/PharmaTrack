@@ -12,6 +12,7 @@ const SensorDataSchema = new mongoose.Schema(
     value: {
       temperature: { type: Number },
       humidity: { type: Number },
+      light: { type: Number },
       gps: {
         lat: { type: Number },
         lng: { type: Number }

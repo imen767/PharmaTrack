@@ -17,7 +17,7 @@ const UserSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['MANUFACTURER','DISTRIBUTOR','REGULATOR'],
+        enum: ['TRANSPORTER','DISTRIBUTOR','CLIENT'],
         required: true
     },
     walletAddress: {

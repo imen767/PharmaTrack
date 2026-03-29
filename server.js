@@ -9,6 +9,7 @@ const ProductRoutes = require("./src/routes/product.routes");
 const LotRoutes = require("./src/routes/lot.routes");
 const SensorDataRoutes = require("./src/routes/sensordata.routes");
 const authRoutes = require("./src/routes/auth.routes");
+const commandRoutes = require("./src/routes/command.routes");
 
 require("./src/edge-gateway/edgeGateway");
 
@@ -22,7 +23,7 @@ const server = http.createServer(app);
 const { Server } = require("socket.io");
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:3000",
+    origin: ["http://localhost:3000"],
     methods: ["GET", "POST"]
   }
 });
@@ -44,6 +45,7 @@ app.use("/api/products", ProductRoutes);
 app.use("/api/lots", LotRoutes);
 app.use("/api/sensordata", SensorDataRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/commands", commandRoutes);
 
 // Lancer le serveur
 const PORT = process.env.PORT || 5000;

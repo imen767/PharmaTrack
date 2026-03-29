@@ -93,5 +93,14 @@ router.post('/login', async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
+// 3️⃣ GET ALL USERS
+router.get("/users", async (req, res) => {
+  try {
+    const users = await User.find().select("-password"); // ne pas envoyer password
+    res.json(users);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 
 module.exports = router;

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import "./Login.css";
+import "../css/Login.css";
 import API from "../services/api";
 import { useNavigate } from "react-router-dom";
 
@@ -20,8 +20,21 @@ function Login() {
         password,
       });
 
-      localStorage.setItem("token", response.data.token);
-      navigate("/home");
+      // Stocker le token et le rôle
+localStorage.setItem("token", response.data.token);
+localStorage.setItem("role", response.data.user.role);
+localStorage.setItem("user", JSON.stringify(response.data.user));
+
+// Rediriger selon le rôle
+if (response.data.user.role === "TRANSPORTER") {
+  navigate("/dashboard");
+} else if (response.data.user.role === "DISTRIBUTOR") {
+  navigate("/dashboard");
+} else if (response.data.user.role === "CLIENT") {
+  navigate("/dashboard");
+} else {
+  navigate("/"); // fallback vers login
+}
     } catch (err) {
       setError("Email ou mot de passe incorrect");
     }
