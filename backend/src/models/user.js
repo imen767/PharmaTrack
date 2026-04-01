@@ -8,7 +8,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["MANUFACTURER", "DISTRIBUTOR", "REGULATOR", "ADMIN"],
+      enum: ["PHARMACY", "TRANSPORTER", "ADMIN"],
       required: true,
     },
     walletAddress: {
@@ -16,7 +16,12 @@ const userSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
+    nonce: {
+    type: String,
+    required: true,
   },
+  },
+  
   { timestamps: true }
 );
 

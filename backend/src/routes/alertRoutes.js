@@ -1,6 +1,10 @@
 const express = require("express");
 const router = express.Router();
-const { createAlert , getAlerts}=require("../controllers/alertController");
-router.post("/" , createAlert);
+const { createAlert, getAlerts, getAlertsByCommande } = require("../controllers/alertController");
+const alertController = require("../controllers/alertController");
+router.post("/", createAlert);
 router.get("/", getAlerts);
+router.get("/commande/:commandeId", getAlertsByCommande);
+router.patch("/:id/status", alertController.updateStatus);
+router.patch("/:id/sign", alertController.signAlert);
 module.exports=router;

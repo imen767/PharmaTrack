@@ -9,6 +9,8 @@ const seuilSchema = new mongoose.Schema(
     },
     tempHigh: Number,
     tempLow: Number,
+    humHigh: Number,   // ← nouveau
+    humLow: Number,   
     lightHigh: Number,
     lightLow: Number,
   },

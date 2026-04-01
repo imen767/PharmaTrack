@@ -2,10 +2,10 @@ const mongoose = require("mongoose");
 
 const alertSchema = new mongoose.Schema(
   {
-    lot: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Lot",
-      required: true,
+    commande: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Commande",
+    required: true,
     },
     type: {
       type: String,
@@ -19,6 +19,13 @@ const alertSchema = new mongoose.Schema(
         "GPS_ANOMALY",
       ],
       required: true,
+    },
+    value: {
+      type: Number,
+    },
+
+    threshold: {
+      type: Number,
     },
     status: {
       type: String,
