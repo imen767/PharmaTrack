@@ -1,27 +1,39 @@
+// models/Alert.js
 const mongoose = require("mongoose");
 
-const AlertSchema = new mongoose.Schema({
-  lotId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Lot",
-    required: true
+const alertSchema = new mongoose.Schema(
+  {
+    alertKey: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+    commandId: {
+      type: String,
+      required: true,
+    },
+    type: {
+      type: String,
+      required: true,
+    },
+    value: {
+      type: Number,
+      required: true,
+    },
+    threshold: {
+      type: Number,
+      required: true,
+    },
+    confirmedBy: {
+      type: String,
+      default: null,
+    },
+    txHash: {
+      type: String,
+      default: null,
+    },
   },
-  type: {
-    type: String,
-    enum: [
-      "TEMP_HIGH", "TEMP_LOW",
-      "HUM_HIGH", "HUM_LOW",
-      "LIGHT_HIGH", "LIGHT_LOW",
-      "GPS_ANOMALY"
-    ]
-  },
-  status: {
-    type: String,
-    enum: ["OPEN", "ACKNOWLEDGED", "RESOLVED"],
-    default: "OPEN"
-  },
-  createdAt: { type: Date, default: Date.now },
-  blockchainHash: String
-});
+  { timestamps: true }
+);
 
-module.exports = mongoose.model("Alert", AlertSchema);
+module.exports = mongoose.model("Alert", alertSchema);

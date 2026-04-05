@@ -2,41 +2,67 @@ import React, { useState } from "react";
 import TransporterDetails from "./TransporterDetails";
 import "../css/Transporters.css";
 
-const TransportersPage = ({ transporters, sensorData }) => {
+const TransportersPage = ({ transporters, confirmedAlerts }) => {
+  const [selectedTransporter, setSelectedTransporter] = useState(null);
 
-  const [selected, setSelected] = useState(null);
-
-  if (selected) {
+  if (selectedTransporter) {
     return (
       <TransporterDetails
-        transporter={selected}
-        sensorData={sensorData}
-        goBack={() => setSelected(null)}
+        transporter={selectedTransporter}
+        confirmedAlerts={confirmedAlerts}
+        onBack={() => setSelectedTransporter(null)}
       />
     );
   }
 
   return (
-    <div>
-      <h2>Suivez vos transporteurs et leurs cargaisons pharmaceutiques</h2>
+    <div className="transporters-page">
+      <h1>Transporteurs</h1>
+      {transporters.length === 0 ? (
+        <p>Aucun transporteur disponible.</p>
+      ) : (
+        <div className="transporters-list">
+          {transporters.map((t) => {
+            // Compter les alertes non confirmées pour ce transporteur
+            const transporterAlertKeys = [];
+            (t.commands || []).forEach((cmd) => {
+              (cmd.anomalyHistory || []).forEach((a) => {
+                transporterAlertKeys.push(
+                  `${a.commandId}_${a.sensorType}_${a.time}`
+                );
+              });
+            });
 
-      {transporters.map((t) => (
-        <div key={t._id} className="transporter-card">
-          <h3>{t.name}</h3>
+            const unconfirmedCount = transporterAlertKeys.filter(
+              (key) =>
+                !(confirmedAlerts || []).find(
+                  (ca) => ca.alertKey === key && ca.confirmed
+                )
+            ).length;
 
-          <p>{t.vehicle || "Véhicule non défini"}</p>
-
-          <p><b>En transport</b></p>
-
-          <p>{t.route || "Route non définie"}</p>
-
-          <p>{t.orders} commandes en cours</p>
-
-          <button onClick={() => setSelected(t)}>
-            Voir les détails →
-          </button>
+            return (
+              <div
+                key={t._id}
+                className="transporter-card"
+                onClick={() => setSelectedTransporter(t)}
+              >
+                <h2>{t.name || t.email}</h2>
+                <p>
+                  <strong>Commandes:</strong> {t.orders}
+                </p>
+                <p>
+                  <strong>ID:</strong> {t._id}
+                </p>
+                {unconfirmedCount > 0 && (
+                  <p className="alert-badge">
+                    ⚠️ {unconfirmedCount} alerte(s) non confirmée(s)
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
-      ))}
+      )}
     </div>
   );
 };
