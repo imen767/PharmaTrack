@@ -63,6 +63,8 @@ const LoginPage = () => {
       login(userData, authRes.data.token);
       if (userData.role === "TRANSPORTER") {
         navigate("/transporter");
+      } else if (userData.role === "PHARMACY") {
+        navigate("/pharmacy");
       } else {
         navigate("/");
       }

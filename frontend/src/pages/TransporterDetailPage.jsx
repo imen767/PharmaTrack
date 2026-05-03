@@ -44,11 +44,14 @@ function RecenterMap({ lat, lng }) {
   return null;
 }
 
-const SOCKET_URL = "http://localhost:5000";
+const PHARMACY_COORDS = {
+  "Pharmacie El Amal":  { lat: 34.7481, lng: 10.7756 },
+  "Pharmacie Ibn Sina": { lat: 34.7350, lng: 10.7550 },
+  "Pharmacie Centrale": { lat: 34.7406, lng: 10.7603 },
+};
 
-const lsKey = (id, k) => `pharma_${id}_${k}`;
-const lsLoad = (id, k, def) => { try { const v = localStorage.getItem(lsKey(id, k)); return v ? JSON.parse(v) : def; } catch { return def; } };
-const lsSave = (id, k, v) => localStorage.setItem(lsKey(id, k), JSON.stringify(v));
+const PATH_COLORS = ["#3949ab", "#e65100", "#0ca642", "#f57c00"];
+const SOCKET_URL = "http://localhost:5000";
 
 const STATUS_COLOR = {
   PENDING:    { bg: "#fff3e0", color: "#f57c00" },
@@ -65,12 +68,13 @@ const TransporterDetailPage = () => {
   const [transporter, setTransporter]   = useState(null);
   const [commandes, setCommandes]       = useState([]);
   const [alertsByCmd, setAlertsByCmd]   = useState({});
-  const [gps, setGps]                   = useState(() => lsLoad(transporterId, "gps", null));
-  const [gpsPath, setGpsPath]           = useState(() => lsLoad(transporterId, "gpsPath", []));
-  const [sensors, setSensors]           = useState(() => lsLoad(transporterId, "sensors", { temp: null, hum: null, light: null }));
-  const [tempHistory, setTempHistory]   = useState(() => lsLoad(transporterId, "tempHistory", []));
-  const [humHistory, setHumHistory]     = useState(() => lsLoad(transporterId, "humHistory", []));
-  const [lightHistory, setLightHistory] = useState(() => lsLoad(transporterId, "lightHistory", []));
+  const [gps, setGps]                   = useState(null);
+  const [allGpsPaths, setAllGpsPaths]   = useState([]); // [{ path: [[lat,lng],...], color }]
+  const [allDests, setAllDests]         = useState([]); // [{ lat, lng, name }]
+  const [sensors, setSensors]           = useState({ temp: null, hum: null, light: null });
+  const [tempHistory, setTempHistory]   = useState([]);
+  const [humHistory, setHumHistory]     = useState([]);
+  const [lightHistory, setLightHistory] = useState([]);
   const [messages, setMessages]         = useState([]);
   const [msgInput, setMsgInput]         = useState("");
   const chatEndRef = useRef(null);
@@ -94,6 +98,53 @@ const TransporterDetailPage = () => {
         })
       );
       setAlertsByCmd(alertMap);
+
+      // Charger l'historique capteurs + GPS depuis MongoDB
+      const toPoint = (r) => ({
+        time: new Date(r.createdAt).toLocaleTimeString(),
+        value: r.value,
+      });
+
+      const pathsByCmd = {};
+      const destsAccum = [];
+      let lastGpsPoint = null;
+
+      await Promise.all(mine.map(async (cmd) => {
+        const [tempR, humR, lightR, gpsR] = await Promise.all([
+          API.get(`/history/${cmd._id}/sensors?type=temp&limit=50`),
+          API.get(`/history/${cmd._id}/sensors?type=hum&limit=50`),
+          API.get(`/history/${cmd._id}/sensors?type=light&limit=50`),
+          API.get(`/history/${cmd._id}/gps`),
+        ]);
+        if (tempR.data.length)  setTempHistory(tempR.data.map(toPoint));
+        if (humR.data.length)   setHumHistory(humR.data.map(toPoint));
+        if (lightR.data.length) setLightHistory(lightR.data.map(toPoint));
+        if (tempR.data.length)  setSensors((p) => ({ ...p, temp:  tempR.data[tempR.data.length - 1].value }));
+        if (humR.data.length)   setSensors((p) => ({ ...p, hum:   humR.data[humR.data.length  - 1].value }));
+        if (lightR.data.length) setSensors((p) => ({ ...p, light: lightR.data[lightR.data.length - 1].value }));
+
+        // GPS path pour cette commande
+        if (gpsR.data.length) {
+          pathsByCmd[cmd._id] = gpsR.data.map((r) => [r.lat, r.lng]);
+          lastGpsPoint = gpsR.data[gpsR.data.length - 1];
+        }
+
+        // Destination depuis nom pharmacie (toujours fiable)
+        const pharmacyName = cmd.pharmacy?.nameU;
+        const coords = PHARMACY_COORDS[pharmacyName];
+        if (coords && !destsAccum.find((d) => d.name === pharmacyName)) {
+          destsAccum.push({ lat: coords.lat, lng: coords.lng, name: pharmacyName });
+        }
+      }));
+
+      // Construire les chemins GPS dans l'ordre des commandes
+      setAllGpsPaths(
+        mine
+          .filter((cmd) => pathsByCmd[cmd._id])
+          .map((cmd, i) => ({ path: pathsByCmd[cmd._id], color: PATH_COLORS[i % PATH_COLORS.length] }))
+      );
+      setAllDests(destsAccum);
+      if (lastGpsPoint) setGps({ lat: lastGpsPoint.lat, lng: lastGpsPoint.lng });
     });
   }, [transporterId]);
 
@@ -105,15 +156,38 @@ const TransporterDetailPage = () => {
 
     socket.on("sensorData", (data) => {
       const point = { time: new Date().toLocaleTimeString(), value: data.value };
-      setSensors((prev) => { const next = { ...prev, [data.type]: data.value }; lsSave(transporterId, "sensors", next); return next; });
-      if (data.type === "temp")  setTempHistory((p) => { const next = [...p.slice(-19), point]; lsSave(transporterId, "tempHistory", next); return next; });
-      if (data.type === "hum")   setHumHistory((p)  => { const next = [...p.slice(-19), point]; lsSave(transporterId, "humHistory",  next); return next; });
-      if (data.type === "light") setLightHistory((p) => { const next = [...p.slice(-19), point]; lsSave(transporterId, "lightHistory", next); return next; });
+      setSensors((prev) => ({ ...prev, [data.type]: data.value }));
+      if (data.type === "temp")  setTempHistory((p) => [...p.slice(-49), point]);
+      if (data.type === "hum")   setHumHistory((p)  => [...p.slice(-49), point]);
+      if (data.type === "light") setLightHistory((p) => [...p.slice(-49), point]);
     });
 
     socket.on("gpsData", (d) => {
-      setGps(d); lsSave(transporterId, "gps", d);
-      setGpsPath((prev) => { const next = [...prev, [d.lat, d.lng]]; lsSave(transporterId, "gpsPath", next); return next; });
+      if (d.reset) {
+        // Nouvelle simulation → nouveau segment de chemin
+        setAllGpsPaths((prev) => [
+          ...prev,
+          { path: [[d.lat, d.lng]], color: PATH_COLORS[prev.length % PATH_COLORS.length] },
+        ]);
+      } else {
+        setAllGpsPaths((prev) => {
+          if (!prev.length) return [{ path: [[d.lat, d.lng]], color: PATH_COLORS[0] }];
+          const last = prev[prev.length - 1];
+          return [
+            ...prev.slice(0, -1),
+            { ...last, path: [...last.path, [d.lat, d.lng]] },
+          ];
+        });
+      }
+      setGps({ lat: d.lat, lng: d.lng });
+      if (d.destLat && d.destLng) {
+        const name = d.destName || "Destination";
+        setAllDests((prev) =>
+          prev.find((dd) => dd.name === name)
+            ? prev
+            : [...prev, { lat: d.destLat, lng: d.destLng, name }]
+        );
+      }
     });
 
     socket.on("alertCreated", (alert) => {
@@ -124,6 +198,7 @@ const TransporterDetailPage = () => {
       }));
     });
 
+    socket.on("chatHistory", (history) => setMessages(history));
     socket.on("newMessage", (msg) => setMessages((prev) => [...prev, msg]));
 
     return () => socket.disconnect();
@@ -176,7 +251,7 @@ const TransporterDetailPage = () => {
             <div style={{ borderRadius: "10px", overflow: "hidden", height: "300px" }}>
               <MapContainer
                 center={[34.7406, 10.7603]}
-                zoom={14}
+                zoom={13}
                 style={{ height: "100%", width: "100%" }}
               >
                 <TileLayer
@@ -184,32 +259,33 @@ const TransporterDetailPage = () => {
                   attribution='&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
                 />
 
-                {/* Marqueur départ */}
+                {/* Départ fixe */}
                 <Marker position={[34.7406, 10.7603]} icon={startIcon}>
-                  <Popup>Pharmacie Centrale Sfax (départ)</Popup>
+                  <Popup>Pharmacie Centrale (départ)</Popup>
                 </Marker>
 
-                {/* Marqueur destination */}
-                <Marker position={[34.7481, 10.7756]} icon={endIcon}>
-                  <Popup>Pharmacie El Amal Sfax (destination)</Popup>
-                </Marker>
+                {/* Toutes les destinations (une par commande) */}
+                {allDests.map((d) => (
+                  <Marker key={d.name} position={[d.lat, d.lng]} icon={endIcon}>
+                    <Popup>{d.name}</Popup>
+                  </Marker>
+                ))}
 
                 {/* Position actuelle du transporteur */}
                 {gps && (
                   <>
                     <Marker position={[gps.lat, gps.lng]} icon={truckIcon}>
-                      <Popup>
-                        Transporteur 1<br />
-                        {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}
-                      </Popup>
+                      <Popup>{transporter?.nameU || "Transporteur"}</Popup>
                     </Marker>
                     <RecenterMap lat={gps.lat} lng={gps.lng} />
                   </>
                 )}
 
-                {/* Trace du trajet */}
-                {gpsPath.length > 1 && (
-                  <Polyline positions={gpsPath} color="#3949ab" weight={3} dashArray="6" />
+                {/* Tracés GPS — un par commande, couleur différente */}
+                {allGpsPaths.map((gp, i) =>
+                  gp.path.length > 1 ? (
+                    <Polyline key={i} positions={gp.path} color={gp.color} weight={3} dashArray="6" />
+                  ) : null
                 )}
               </MapContainer>
             </div>
@@ -246,7 +322,8 @@ const TransporterDetailPage = () => {
               const hasAlert = openAlerts.length > 0;
               const statusStyle = STATUS_COLOR[cmd.status] || { bg: "#f5f5f5", color: "#555" };
               return (
-                <div key={cmd._id} style={{
+                <div key={cmd._id} onClick={() => navigate(`/alerts?commande=${cmd._id}`)} style={{
+                  cursor: "pointer",
                   border: `1px solid ${hasAlert ? "#ef9a9a" : "#e0e0e0"}`,
                   borderLeft: hasAlert ? "4px solid #c62828" : "4px solid #e0e0e0",
                   borderRadius: "10px", padding: "12px 16px", marginBottom: "10px",

@@ -9,6 +9,8 @@ import TransportersPage from "./pages/TransportersPage";
 import TransporterDetailPage from "./pages/TransporterDetailPage";
 import TransporterDashboard from "./pages/TransporterDashboard";
 import ProductsPage from "./pages/ProductsPage";
+import PharmacyDashboard from "./pages/PharmacyDashboard";
+import PharmacyCommandeDetail from "./pages/PharmacyCommandeDetail";
 
 function App() {
   return (
@@ -64,6 +66,22 @@ function App() {
             element={
               <ProtectedRoute role="TRANSPORTER">
                 <TransporterDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/pharmacy"
+            element={
+              <ProtectedRoute role="PHARMACY">
+                <PharmacyDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/pharmacy/commande/:id"
+            element={
+              <ProtectedRoute role="PHARMACY">
+                <PharmacyCommandeDetail />
               </ProtectedRoute>
             }
           />

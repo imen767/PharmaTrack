@@ -32,7 +32,9 @@ const alertSchema = new mongoose.Schema(
       enum: ["OPEN", "ACKNOWLEDGED", "RESOLVED"],
       default: "OPEN",
     },
-    blockchainHash: String,
+    blockchainHash:      String, // hash auto généré par le backend (détection MQTT)
+    adminBlockchainHash: String, // hash signé manuellement par l'admin via MetaMask
+    signerAddress:       String, // adresse wallet de l'admin qui a signé
   },
   { timestamps: true }
 );

@@ -73,6 +73,7 @@ exports.walletAuth = async (req, res) => {
       token,
       user: {
         id: user._id,
+        nameU: user.nameU,
         walletAddress: user.walletAddress,
         role: user.role,
       },

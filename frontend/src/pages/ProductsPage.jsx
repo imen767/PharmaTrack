@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthProvider";
+import API from "../services/api";
 import "../templates/AdminDashboard.css";
 
 // Données statiques pour l'instant
@@ -74,9 +75,17 @@ const productsData = [
 ];
 
 const ProductsPage = () => {
-  const [activeTab, setActiveTab] = useState("produits");
+  const [activeTab, setActiveTab]   = useState("produits");
+  const [livraisons, setLivraisons] = useState([]);
   const navigate = useNavigate();
   const { logout } = useAuth();
+
+  useEffect(() => {
+    if (activeTab !== "livraisons") return;
+    API.get("/commandes").then((res) => {
+      setLivraisons(res.data.filter((c) => c.status === "DELIVERED"));
+    });
+  }, [activeTab]);
 
   return (
     <div className="dashboard-container">
@@ -227,11 +236,54 @@ const ProductsPage = () => {
 
         {/* LIVRAISONS TAB */}
         {activeTab === "livraisons" && (
-          <div style={{
-            background: "white", borderRadius: "12px",
-            padding: "40px", textAlign: "center", color: "#aaa",
-          }}>
-            <p style={{ fontSize: "16px" }}>Historique des livraisons à venir...</p>
+          <div style={{ background: "white", borderRadius: "12px", overflow: "hidden", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+            {livraisons.length === 0 ? (
+              <div style={{ padding: "40px", textAlign: "center", color: "#aaa" }}>
+                <p style={{ fontSize: "16px" }}>Aucune livraison effectuée pour l'instant</p>
+              </div>
+            ) : (
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ background: "#f8f9fc", borderBottom: "2px solid #f0f0f0" }}>
+                    {["Commande", "Produits", "Transporteur", "Destination", "Date", "Statut"].map((h) => (
+                      <th key={h} style={{ padding: "14px 16px", textAlign: "left", fontSize: "12px", color: "#888", fontWeight: "600" }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {livraisons.map((cmd, i) => (
+                    <tr key={cmd._id} style={{ borderBottom: "1px solid #f5f5f5", background: i % 2 === 0 ? "white" : "#fafafa" }}>
+                      <td style={{ padding: "14px 16px", fontFamily: "monospace", fontSize: "12px", color: "#3949ab" }}>
+                        {cmd._id}
+                      </td>
+                      <td style={{ padding: "14px 16px", fontSize: "13px", color: "#333" }}>
+                        {cmd.products?.map((p) => p.name).join(", ") || "—"}
+                      </td>
+                      <td style={{ padding: "14px 16px", fontSize: "13px", color: "#555" }}>
+                        {cmd.transporter?.nameU || "—"}
+                      </td>
+                      <td style={{ padding: "14px 16px", fontSize: "13px", color: "#555" }}>
+                        Pharmacie El Amal, Sfax
+                      </td>
+                      <td style={{ padding: "14px 16px", fontSize: "13px", color: "#777" }}>
+                        {new Date(cmd.updatedAt || cmd.createdAt).toLocaleDateString("fr-FR", {
+                          day: "numeric", month: "short", year: "numeric",
+                        })}
+                      </td>
+                      <td style={{ padding: "14px 16px" }}>
+                        <span style={{
+                          background: "#e8f5e9", color: "#0ca642",
+                          borderRadius: "20px", padding: "4px 12px",
+                          fontSize: "12px", fontWeight: "700",
+                        }}>
+                          ✓ Livré
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         )}
       </main>

@@ -1,0 +1,7 @@
+node_modules/
+.env
+backend/certs/
+simulator/certs/
+*.pem
+*.pem.crt
+*.pem.key

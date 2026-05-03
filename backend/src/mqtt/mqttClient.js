@@ -1,137 +1,138 @@
 const mqtt = require("mqtt");
-const DonneeCapteur = require("../models/DonneeCapteur");
-const Seuil = require("../models/Seuil");
-const Lot = require("../models/Lot");
-const Alert = require("../models/Alert");
+const fs   = require("fs");
+const path = require("path");
 
-const MQTT_BROKER = "mqtt://localhost:1883";
-const MQTT_TOPIC = "pharma/sensor/#";
+const Alert    = require("../models/Alert");
+const Commande = require("../models/Commande");
+const { reportAlertOnChain } = require("../services/blockchainService");
 
-const client = mqtt.connect(MQTT_BROKER);
+// Cooldown alertes : max 1 alerte par type par commande / 5 min
+const lastAlert = {};
+const ALERT_COOLDOWN_MS = 30 * 1000; // 30s pour demo (au lieu de 5min)
 
-client.on("connect", () => {
-  console.log("✅ MQTT connected");
-  client.subscribe(MQTT_TOPIC);
+const CERTS_DIR = path.join(__dirname, "../../certs");
+
+const client = mqtt.connect({
+  host:     process.env.AWS_IOT_ENDPOINT,
+  port:     parseInt(process.env.AWS_IOT_PORT) || 8883,
+  protocol: "mqtts",
+  ca:       fs.readFileSync(path.join(CERTS_DIR, "AmazonRootCA1.pem")),
+  cert:     fs.readFileSync(path.join(CERTS_DIR, "certificate.pem.crt")),
+  key:      fs.readFileSync(path.join(CERTS_DIR, "private.pem.key")),
+  clientId: process.env.AWS_IOT_CLIENT_ID || "backend_pharmatrack",
+  clean:    true,
 });
 
-client.on("message", async (topic, message) => {
-  console.log("RAW MESSAGE:", message.toString());
+client.on("connect", () => {
+  console.log(`✅ AWS IoT Core connecté — ${process.env.AWS_IOT_ENDPOINT}`);
+  const topic = process.env.MQTT_TOPIC || "pharma/sensor/#";
+  client.subscribe(topic, (err) => {
+    if (err) console.error("❌ Erreur subscribe:", err.message);
+    else     console.log(`📡 Abonné à : ${topic}`);
+  });
+});
 
+client.on("error",   (err) => console.error("❌ AWS IoT error:", err.message));
+client.on("offline", ()    => console.warn("⚠️  AWS IoT hors ligne — reconnexion..."));
+
+client.on("message", async (topic, message) => {
   let payload;
   try {
     payload = JSON.parse(message.toString());
-  } catch (err) {
-    console.error("❌ Invalid JSON payload");
+  } catch {
+    console.error("❌ Payload JSON invalide sur", topic);
     return;
   }
 
-  // GPS
+  // ── GPS ───────────────────────────────────────────────────────
+  // Stockage : AWS IoT Rule → DynamoDB (PharmaTrack_GpsData)
+  // Ici : uniquement mise à jour statut commande + Socket.io
   if (topic.includes("gps")) {
+    console.log(`📍 [GPS] lat=${payload.lat} lng=${payload.lng} cmd=${payload.commandeId}`);
     if (global.io) global.io.emit("gpsData", payload);
+
+    if (payload.commandeId) {
+      Commande.findById(payload.commandeId).then((cmd) => {
+        if (cmd && cmd.status === "PENDING") {
+          cmd.status = "IN_TRANSIT";
+          cmd.save().then(() => {
+            if (global.io) global.io.emit("commandeUpdated", { _id: cmd._id.toString(), status: "IN_TRANSIT" });
+            console.log(`🚚 Commande ${cmd._id} → IN_TRANSIT`);
+          });
+        }
+      }).catch(() => {});
+    }
     return;
   }
 
-  // Émettre les données capteur en temps réel
+  // ── Capteurs (temp / hum / light) ────────────────────────────
+  // Stockage : AWS IoT Rule → DynamoDB (PharmaTrack_SensorData)
+  // Ici : uniquement Socket.io temps réel + vérification seuils
+  if (payload.value === undefined) return;
+
+  const sensorType = topic.includes("temp")  ? "temp"
+    : topic.includes("hum")   ? "hum"
+    : "light";
+
+  console.log(`📊 [${sensorType.toUpperCase()}] val=${payload.value} cmd=${payload.commandeId}`);
   if (global.io) {
     global.io.emit("sensorData", {
-      type: topic.includes("temp") ? "temp" : topic.includes("hum") ? "hum" : "light",
-      value: payload.value,
+      type:       sensorType,
+      value:      payload.value,
       commandeId: payload.commandeId || null,
-      timestamp: Date.now(),
+      timestamp:  Date.now(),
     });
   }
 
-  // 🔴 Vérification minimale
-  if (!payload.value || !payload.lotId) {
-    console.error("❌ Payload incomplet (value ou lotId manquant)");
-    return;
-  }
+  if (!payload.commandeId) return;
 
+  // ── Vérification seuils → alertes ────────────────────────────
   try {
-    // 1️⃣ Sauvegarder la donnée capteur
-    const data = await DonneeCapteur.create({
-      capteur: payload.capteurId, 
-      value: payload.value,
-    });
+    const commande = await Commande.findById(payload.commandeId).populate("seuil");
+    if (!commande?.seuil) return;
+    const s = commande.seuil;
+    const v = payload.value;
 
-    console.log("✅ DonneeCapteur saved:", data._id);
+    let alertType = null;
+    let threshold = null;
 
-    // 2️⃣ Récupérer le lot
-    const lot = await Lot.findById(payload.lotId).populate("product");
-
-    if (!lot) {
-      console.log("ℹ️ Lot introuvable");
-      return;
+    if (sensorType === "temp") {
+      if (s.tempHigh !== undefined && v > s.tempHigh)      { alertType = "TEMP_HIGH"; threshold = s.tempHigh; }
+      else if (s.tempLow !== undefined && v < s.tempLow)   { alertType = "TEMP_LOW";  threshold = s.tempLow;  }
+    } else if (sensorType === "hum") {
+      if (s.humHigh !== undefined && v > s.humHigh)        { alertType = "HUM_HIGH";  threshold = s.humHigh;  }
+      else if (s.humLow !== undefined && v < s.humLow)     { alertType = "HUM_LOW";   threshold = s.humLow;   }
+    } else if (sensorType === "light") {
+      if (s.lightHigh !== undefined && v > s.lightHigh)    { alertType = "LIGHT_HIGH"; threshold = s.lightHigh; }
+      else if (s.lightLow !== undefined && v < s.lightLow) { alertType = "LIGHT_LOW";  threshold = s.lightLow;  }
     }
 
-    // 3️⃣ Récupérer le seuil du produit
-    const seuil = await Seuil.findOne({ product: lot.product._id });
+    if (!alertType) return;
 
-    if (!seuil) {
-      console.log("ℹ️ Aucun seuil défini pour ce produit");
-      return;
-    }
+    const cooldownKey = `${payload.commandeId}_${alertType}`;
+    const now = Date.now();
+    if (lastAlert[cooldownKey] && now - lastAlert[cooldownKey] < ALERT_COOLDOWN_MS) return;
+    lastAlert[cooldownKey] = now;
 
-    // 4️⃣ Vérifier température
-    // 4️⃣ Vérifier température
-if (topic.includes("temp")) {
-  if (
-    (seuil.tempLow !== undefined && payload.value < seuil.tempLow) ||
-    (seuil.tempHigh !== undefined && payload.value > seuil.tempHigh)
-  ) {
     const alert = await Alert.create({
-      lot: lot._id,
-      type: payload.value > seuil.tempHigh ? "TEMP_HIGH" : "TEMP_LOW",
-      value: payload.value,
-      threshold: payload.value > seuil.tempHigh ? seuil.tempHigh : seuil.tempLow,
-      status: "OPEN",
+      commande:  payload.commandeId,
+      type:      alertType,
+      value:     v,
+      threshold,
+      status:    "OPEN",
     });
-    console.log("🚨 ALERT TEMP CREATED:", alert._id);
+    console.log(`🚨 ALERTE: ${alertType} val=${v}`);
+
+    reportAlertOnChain(payload.commandeId, alertType).then((txHash) => {
+      if (txHash) {
+        Alert.findByIdAndUpdate(alert._id, { blockchainHash: txHash }).catch(() => {});
+        console.log(`⛓️  Alert [${alertType}] on-chain → ${txHash}`);
+      }
+    });
 
     if (global.io) global.io.emit("alertCreated", alert);
-  }
-}
-
-// 5️⃣ Vérifier humidité
-if (topic.includes("hum")) {
-  if (
-    (seuil.humLow !== undefined && payload.value < seuil.humLow) ||
-    (seuil.humHigh !== undefined && payload.value > seuil.humHigh)
-  ) {
-    const alert = await Alert.create({
-      lot: lot._id,
-      type: payload.value > seuil.humHigh ? "HUM_HIGH" : "HUM_LOW",
-      value: payload.value,
-      threshold: payload.value > seuil.humHigh ? seuil.humHigh : seuil.humLow,
-      status: "OPEN",
-    });
-    console.log("🚨 ALERT HUM CREATED:", alert._id);
-
-    if (global.io) global.io.emit("alertCreated", alert);
-  }
-}
-
-// 6️⃣ Vérifier lumière
-if (topic.includes("light")) {
-  if (
-    (seuil.lightLow !== undefined && payload.value < seuil.lightLow) ||
-    (seuil.lightHigh !== undefined && payload.value > seuil.lightHigh)
-  ) {
-    const alert = await Alert.create({
-      lot: lot._id,
-      type: payload.value > seuil.lightHigh ? "LIGHT_HIGH" : "LIGHT_LOW",
-      value: payload.value,
-      threshold: payload.value > seuil.lightHigh ? seuil.lightHigh : seuil.lightLow,
-      status: "OPEN",
-    });
-    console.log("🚨 ALERT LIGHT CREATED:", alert._id);
-
-    if (global.io) global.io.emit("alertCreated", alert);
-  }
-}
-
   } catch (err) {
-    console.error("❌ Processing error:", err.message);
+    console.error("❌ Seuil check error:", err.message);
   }
 });
 

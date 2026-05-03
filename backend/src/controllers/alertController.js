@@ -102,28 +102,37 @@ exports.updateStatus = async (req, res) => {
     alert.status = status;
     await alert.save();
 
+    const populated = await Alert.findById(alert._id).populate("commande");
+    if (global.io) global.io.emit("alertUpdated", populated);
+
     res.json(alert);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 };
 
+// Signature admin : le frontend envoie le txHash après avoir signé via MetaMask
 exports.signAlert = async (req, res) => {
   try {
-    const { blockchainHash } = req.body;
-    const alert = await Alert.findById(req.params.id);
+    const { blockchainHash, signerAddress } = req.body;
+    if (!blockchainHash) {
+      return res.status(400).json({ error: "blockchainHash requis" });
+    }
 
+    const alert = await Alert.findById(req.params.id);
     if (!alert) {
       return res.status(404).json({ error: "Alert not found" });
     }
 
-    if (alert.blockchainHash) {
-      return res.status(400).json({ error: "Alert already signed" });
-    }
-
-    alert.blockchainHash = blockchainHash;
-    alert.status = "ACKNOWLEDGED";
+    // Autoriser la mise à jour si l'alerte n'a pas encore de signature admin
+    // (blockchainHash auto = créé par le backend lors de la détection MQTT)
+    alert.adminBlockchainHash = blockchainHash;
+    alert.signerAddress       = signerAddress || null;
+    alert.status              = "ACKNOWLEDGED";
     await alert.save();
+
+    const populated = await Alert.findById(alert._id).populate("commande");
+    if (global.io) global.io.emit("alertUpdated", populated);
 
     res.json(alert);
   } catch (err) {

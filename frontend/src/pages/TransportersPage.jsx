@@ -4,22 +4,29 @@ import { useAuth } from "../context/AuthProvider";
 import API from "../services/api";
 import "../templates/AdminDashboard.css";
 
-const STATUS_COLOR = {
-  PENDING:     { bg: "#fff3e0", color: "#f57c00" },
-  IN_TRANSIT:  { bg: "#e3f2fd", color: "#1565c0" },
-  DELIVERED:   { bg: "#e8f5e9", color: "#2e7d32" },
-  CANCELLED:   { bg: "#ffebee", color: "#c62828" },
-};
-
 const TransportersPage = () => {
-  const [commandes, setCommandes] = useState([]);
+  const [transporters, setTransporters] = useState([]);
   const navigate = useNavigate();
   const { logout } = useAuth();
 
   useEffect(() => {
-    API.get("/commandes")
-      .then((res) => setCommandes(res.data))
-      .catch((err) => console.error(err));
+    API.get("/commandes").then((res) => {
+      // Grouper les commandes par transporteur
+      const map = {};
+      res.data.forEach((cmd) => {
+        const tid = cmd.transporter?._id;
+        if (!tid) return;
+        if (!map[tid]) {
+          map[tid] = {
+            _id:      tid,
+            nameU:    cmd.transporter?.nameU || "—",
+            commandes: [],
+          };
+        }
+        map[tid].commandes.push(cmd);
+      });
+      setTransporters(Object.values(map));
+    });
   }, []);
 
   return (
@@ -46,39 +53,40 @@ const TransportersPage = () => {
       <main className="content">
         <h1>Transporteurs</h1>
 
-        {commandes.length === 0 && (
-          <p style={{ color: "#aaa" }}>Aucune commande trouvée.</p>
+        {transporters.length === 0 && (
+          <p style={{ color: "#aaa" }}>Aucun transporteur trouvé.</p>
         )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "16px" }}>
-          {commandes.map((cmd) => {
-            const style = STATUS_COLOR[cmd.status] || { bg: "#f5f5f5", color: "#555" };
+          {transporters.map((t) => {
+            const total     = t.commandes.length;
+            const enCours   = t.commandes.filter((c) => c.status === "IN_TRANSIT" || c.status === "PENDING").length;
+            const livrees   = t.commandes.filter((c) => c.status === "DELIVERED").length;
+
             return (
-              <div key={cmd._id} style={{
+              <div key={t._id} style={{
                 display: "flex", alignItems: "center", justifyContent: "space-between",
                 background: "white", border: "1px solid #e0e0e0",
-                borderRadius: "10px", padding: "16px 20px",
+                borderRadius: "10px", padding: "16px 24px",
               }}>
                 {/* Nom transporteur */}
-                <div style={{ fontWeight: "600", fontSize: "15px", minWidth: "180px" }}>
-                  {cmd.transporter?.nameU || "—"}
+                <div style={{ fontWeight: "700", fontSize: "16px", minWidth: "180px" }}>
+                  {t.nameU}
                 </div>
 
-                {/* Statut commande */}
-                <span style={{
-                  background: style.bg, color: style.color,
-                  borderRadius: "20px", padding: "4px 14px",
-                  fontSize: "13px", fontWeight: "600",
-                }}>
-                  {cmd.status}
-                </span>
+                {/* Stats commandes */}
+                <div style={{ display: "flex", gap: "20px" }}>
+                  <Pill label="Total" value={total} bg="#f5f5f5" color="#555" />
+                  <Pill label="En cours" value={enCours} bg="#e3f2fd" color="#1565c0" />
+                  <Pill label="Livrées" value={livrees} bg="#e8f5e9" color="#2e7d32" />
+                </div>
 
                 {/* Bouton voir détail */}
                 <button
-                  onClick={() => navigate(`/transporters/${cmd.transporter?._id}`)}
+                  onClick={() => navigate(`/transporters/${t._id}`)}
                   style={{
                     background: "#3949ab", color: "white", border: "none",
-                    padding: "8px 18px", borderRadius: "8px", cursor: "pointer",
+                    padding: "9px 20px", borderRadius: "8px", cursor: "pointer",
                     fontSize: "13px", fontWeight: "600",
                   }}
                 >
@@ -92,5 +100,17 @@ const TransportersPage = () => {
     </div>
   );
 };
+
+const Pill = ({ label, value, bg, color }) => (
+  <div style={{ textAlign: "center" }}>
+    <div style={{
+      background: bg, color, borderRadius: "20px",
+      padding: "4px 14px", fontSize: "13px", fontWeight: "700",
+    }}>
+      {value}
+    </div>
+    <div style={{ fontSize: "11px", color: "#888", marginTop: "3px" }}>{label}</div>
+  </div>
+);
 
 export default TransportersPage;

@@ -8,7 +8,9 @@ const ProtectedRoute = ({ children, role }) => {
 
   // Si un rôle est requis et que l'utilisateur ne l'a pas → redirection
   if (role && user?.role !== role) {
-    return <Navigate to={user?.role === "TRANSPORTER" ? "/transporter" : "/"} replace />;
+    if (user?.role === "TRANSPORTER") return <Navigate to="/transporter" replace />;
+    if (user?.role === "PHARMACY")    return <Navigate to="/pharmacy" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return children;

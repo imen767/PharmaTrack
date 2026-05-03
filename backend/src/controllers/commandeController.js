@@ -1,5 +1,6 @@
 const Commande = require("../models/Commande");
 const Seuil = require("../models/Seuil");
+const { registerCommandeOnChain } = require("../services/blockchainService");
 
 // Créer une commande
 exports.createCommande = async (req, res) => {
@@ -43,7 +44,7 @@ exports.getCommandes = async (req, res) => {
 exports.updateStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    const commande = await Commande.findById(req.params.id);
+    const commande = await Commande.findById(req.params.id).populate("pharmacy transporter");
 
     if (!commande) {
       return res.status(404).json({ error: "Commande introuvable" });
@@ -51,6 +52,19 @@ exports.updateStatus = async (req, res) => {
 
     commande.status = status;
     await commande.save();
+
+    // Enregistrer sur la blockchain lors de la livraison (non bloquant)
+    if (status === "DELIVERED") {
+      const pharmacyName  = commande.pharmacy?.nameU  || commande.pharmacy;
+      const transportName = commande.transporter?.nameU || commande.transporter;
+      const description   = `Livraison DELIVERED → ${pharmacyName} par ${transportName}`;
+      registerCommandeOnChain(commande._id.toString(), description).then((txHash) => {
+        if (txHash) {
+          Commande.findByIdAndUpdate(commande._id, { blockchainHash: txHash }).catch(() => {});
+          console.log(`⛓️  Commande [${commande._id}] DELIVERED on-chain → ${txHash}`);
+        }
+      });
+    }
 
     res.json(commande);
   } catch (err) {
